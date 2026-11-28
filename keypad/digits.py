@@ -1,8 +1,7 @@
-from dataclasses import asdict
-
-from airing.playout import play_menu, play_selection
+from airing.playout import play_menu, play_selection, switch_reannounce, switch_selection
 from airing.receipts import RequestConflict, find_request_result, store_request_result
-from calls.menu import load_call, set_announced_menu
+from calls.menu import is_named_edition, load_call, set_announced_menu
+from calls.switching import consume_switch, load_switch
 from calls.timing import advance_clock
 from edition.releases import load_edition_menu
 from keypad.expiry import resolve_expiry
@@ -16,9 +15,13 @@ def validate_digits(digits: str) -> None:
         raise ValueError('digits must be a string containing only ASCII digits')
 
 
-def _after_airing(db, call, receipt):
+def _advance(db, call, receipt, pending_switch):
+    """Announce a receipt, start its window and reload the now-active routes."""
     call = set_announced_menu(db, call, receipt.receipt_id)
     window = start_window(db, call, receipt)
+    if pending_switch is not None and receipt.next_edition_id is not None \
+            and receipt.next_edition_id != receipt.edition_id:
+        consume_switch(db, call.call_id)
     routes, _ = load_edition_menu(db, call.edition_id, call.current_menu)
     return call, window, routes
 
@@ -36,6 +39,7 @@ def submit_keys(db, call_id: str, request_id: str, tick: int, digits: str) -> di
     if window is None or window.announcement_id != call.announcement_id:
         raise ValueError('the call has no window for its current announcement')
     call = advance_clock(db, call, tick)
+    pending_switch = load_switch(db, call_id)
     routes, _ = load_edition_menu(db, call.edition_id, call.current_menu)
     cursor = DigitCursor(digits)
     airings = []
@@ -44,12 +48,24 @@ def submit_keys(db, call_id: str, request_id: str, tick: int, digits: str) -> di
     expiry = resolve_expiry(window, routes, tick)
     if expiry.kind != 'pending':
         if expiry.kind == 'selection':
-            receipt = play_selection(db, call_id, call.edition_id, call.current_menu, expiry.key, tick)
+            if pending_switch is not None:
+                receipt = switch_selection(db, call_id, call.edition_id, call.current_menu,
+                                           expiry.key, tick, pending_switch.target_edition_id)
+            else:
+                receipt = play_selection(db, call_id, call.edition_id, call.current_menu,
+                                         expiry.key, tick,
+                                         named=is_named_edition(db, call.edition_id))
             cursor.prepend(expiry.remainder)
         else:
-            receipt = play_menu(db, call_id, call.edition_id, call.current_menu, tick)
+            if pending_switch is not None:
+                receipt = switch_reannounce(db, call_id, call.edition_id, call.current_menu,
+                                            tick, pending_switch.target_edition_id)
+            else:
+                receipt = play_menu(db, call_id, call.edition_id, call.current_menu, tick,
+                                    named=is_named_edition(db, call.edition_id))
         airings.append(receipt)
-        call, window, routes = _after_airing(db, call, receipt)
+        call, window, routes = _advance(db, call, receipt, pending_switch)
+        pending_switch = None
 
     prefix = window.prefix
     while cursor.has_next():
@@ -61,14 +77,21 @@ def submit_keys(db, call_id: str, request_id: str, tick: int, digits: str) -> di
         if decision.kind == 'invalid':
             raise ValueError(f'digits {prefix + digit!r} have no route in menu {routes.menu_id!r}')
 
-        receipt = play_selection(db, call_id, call.edition_id, call.current_menu, decision.key, tick)
+        if pending_switch is not None:
+            receipt = switch_selection(db, call_id, call.edition_id, call.current_menu,
+                                       decision.key, tick, pending_switch.target_edition_id)
+        else:
+            receipt = play_selection(db, call_id, call.edition_id, call.current_menu,
+                                     decision.key, tick,
+                                     named=is_named_edition(db, call.edition_id))
         airings.append(receipt)
-        call, window, routes = _after_airing(db, call, receipt)
+        call, window, routes = _advance(db, call, receipt, pending_switch)
+        pending_switch = None
         prefix = window.prefix
         cursor.prepend(decision.remainder)
 
     if prefix != window.prefix:
         window = save_prefix(db, window, prefix)
-    result = {**call_state(call, window), 'airings': [asdict(receipt) for receipt in airings]}
+    result = {**call_state(call, window), 'airings': [receipt.to_payload() for receipt in airings]}
     store_request_result(db, 'keys', call_id, request_id, arguments, result)
     return result

@@ -11,6 +11,7 @@ from calls.closing import close_call
 from calls.menu import load_call
 from calls.opening import open_call
 from calls.storage import initialize_database, open_database, read_transaction, write_transaction
+from calls.switch import MissingContinuations, accept_switch
 from edition.drafts import load_draft, store_draft
 from edition.releases import load_edition, load_edition_menu, publish_edition
 from edition.review import DraftRejected, review_draft
@@ -104,6 +105,8 @@ class GuideHandler(BaseHTTPRequestHandler):
         except DraftRejected as error:
             status = 422
             result = {'error': 'draft_rejected', 'issues': [asdict(issue) for issue in error.issues]}
+        except MissingContinuations as error:
+            status, result = 422, error.to_payload()
         except RequestConflict as error:
             status, result = 409, {'error': 'conflict', 'detail': str(error)}
         except KeyError as error:
@@ -162,6 +165,9 @@ class GuideHandler(BaseHTTPRequestHandler):
             case ('calls', call_id, 'close'):
                 _expect(payload, 'request_id')
                 return 200, close_call(db, call_id, **payload)
+            case ('calls', call_id, 'switch'):
+                _expect(payload, 'request_id', 'target_edition_id')
+                return 200, accept_switch(db, call_id, **payload)
         raise HTTPProblem(404, 'not_found', 'unknown guide endpoint')
 
     def _send_json(self, status, result):

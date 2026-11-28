@@ -2,6 +2,7 @@ from dataclasses import dataclass
 import sqlite3
 
 from airing.receipts import RequestConflict, load_receipt
+from edition.releases import edition_is_named
 
 
 @dataclass(frozen=True)
@@ -54,13 +55,18 @@ def load_call(db: sqlite3.Connection, call_id: str) -> LiveCall:
 
 def set_announced_menu(db: sqlite3.Connection, call: LiveCall, receipt_id: int) -> LiveCall:
     receipt = load_receipt(db, receipt_id)
-    if (call.closed or receipt.call_id != call.call_id or receipt.edition_id != call.edition_id
-            or receipt.tick != call.tick):
+    if (call.closed or receipt.call_id != call.call_id
+            or receipt.edition_id != call.edition_id or receipt.tick != call.tick):
         raise ValueError('announcement does not belong to this open call and tick')
     updated = db.execute('''
-        UPDATE live_calls SET current_menu = ?, announcement_id = ?
-        WHERE call_id = ? AND edition_id = ? AND tick = ? AND closed = 0
-    ''', (receipt.announced_menu, receipt_id, call.call_id, call.edition_id, call.tick))
+        UPDATE live_calls SET current_menu = ?, announcement_id = ?, edition_id = ?
+        WHERE call_id = ? AND tick = ? AND closed = 0
+    ''', (receipt.announced_menu, receipt_id, receipt.next_edition_id or receipt.edition_id,
+          call.call_id, call.tick))
     if not updated.rowcount:
         raise ValueError('call no longer accepts the announcement')
     return load_call(db, call.call_id)
+
+
+def is_named_edition(db: sqlite3.Connection, edition_id: str) -> bool:
+    return edition_is_named(db, edition_id)

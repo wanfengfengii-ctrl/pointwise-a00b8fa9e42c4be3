@@ -33,5 +33,5 @@ def get_airing_history(db, call_id: str, *, receipt_id: int | None = None,
         origin = None
         if receipt.revision_id is not None:
             origin = asdict(get_recording_origin(db, receipt.revision_id))
-        airings.append({**asdict(receipt), 'origin': origin})
+        airings.append({**receipt.to_payload(), 'origin': origin})
     return {'call_id': call_id, 'recap_id': recap_id, 'airings': airings}

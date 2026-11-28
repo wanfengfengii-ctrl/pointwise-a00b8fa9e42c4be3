@@ -37,8 +37,9 @@ def load_window(db: sqlite3.Connection, call_id: str) -> PendingDigitWindow | No
 
 def start_window(db: sqlite3.Connection, call: LiveCall,
                  receipt: AiringReceipt) -> PendingDigitWindow:
+    edition_matches = call.edition_id in {receipt.edition_id, receipt.next_edition_id}
     if (call.closed or call.announcement_id != receipt.receipt_id or call.call_id != receipt.call_id
-            or call.edition_id != receipt.edition_id or call.tick != receipt.tick
+            or not edition_matches or call.tick != receipt.tick
             or call.current_menu != receipt.announced_menu):
         raise ValueError('a digit window requires the current actual announcement')
     window = PendingDigitWindow(call.call_id, receipt.receipt_id, receipt.tick + WINDOW_TICKS, '')

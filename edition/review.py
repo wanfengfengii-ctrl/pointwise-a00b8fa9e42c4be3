@@ -40,10 +40,16 @@ def reachable_menus(draft: EditionDraft) -> set[str]:
     return visited
 
 
+def is_named_draft(draft: EditionDraft) -> bool:
+    return any(entry.content_id is not None
+               for menu in draft.menus.values() for entry in menu.entries)
+
+
 def review_draft(db, draft: EditionDraft) -> DraftReview:
     issues = []
     recordings = {}
     missing_revisions = set()
+    content_entries = {}
     if draft.root not in draft.menus:
         issues.append(DraftIssue('missing_root', draft.root))
 
@@ -57,6 +63,8 @@ def review_draft(db, draft: EditionDraft) -> DraftReview:
             seen.add(entry.key)
             if entry.next_menu not in draft.menus:
                 issues.append(DraftIssue('missing_next_menu', menu_id, entry.key, entry.next_menu))
+            if entry.content_id is not None:
+                content_entries.setdefault(entry.content_id, []).append((menu_id, entry.key))
             if entry.revision_id not in recordings and entry.revision_id not in missing_revisions:
                 try:
                     recordings[entry.revision_id] = load_recording_revision(db, entry.revision_id)
@@ -64,6 +72,11 @@ def review_draft(db, draft: EditionDraft) -> DraftReview:
                     missing_revisions.add(entry.revision_id)
             if entry.revision_id in missing_revisions:
                 issues.append(DraftIssue('missing_recording', menu_id, entry.key, entry.revision_id))
+
+    for content_id, placements in content_entries.items():
+        if len(placements) > 1:
+            for menu_id, key in placements:
+                issues.append(DraftIssue('duplicate_content_id', menu_id, key, content_id))
 
     if draft.root in draft.menus:
         for menu_id in sorted(draft.menus.keys() - reachable_menus(draft)):

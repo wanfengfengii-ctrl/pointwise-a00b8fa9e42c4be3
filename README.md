@@ -43,11 +43,12 @@ POST 使用 `Content-Type: application/json`，参数放在对象内。标识符
 | `GET /editions/{id}` | 发行号 | 冻结根菜单和实际提示 |
 | `POST /calls` | `call_id`, `edition_id`, `tick` | 201，通话状态、窗口和根菜单首执 |
 | `POST /calls/{id}/keys` | `request_id`, `tick`, `digits` | 本次状态、窗口和按实播序排列的 `airings` |
+| `POST /calls/{id}/switch` | `request_id`, `target_edition_id` | 200，受理结果；换版规则见 SWITCH.md |
 | `GET /calls/{id}` | 通话号 | 当前菜单、拍值、开闭状态和窗口 |
 | `POST /calls/{id}/close` | `request_id` | 通话号与固定 `recap_id` |
 | `GET /calls/{id}/history` | 可选 `?receipt_id=整数` 或 `?recap_id=整数` | 相应范围内的 `airings`，录音条目附 `origin` |
 
-草稿 `menus` 是菜单号到路线数组的对象。每条路线有字符串字段 `key`、`revision_id` 和 `next_menu`。同一菜单的重复键在草稿数组中保留，供审稿定位。发行键使用非空 ASCII 数字串，保留前导零。可达回环允许，空菜单提示暂无可选讲点。`issues` 条目含 `code`、`menu`、`key` 和 `reference`，与问题无关的值为 `null`。
+草稿 `menus` 是菜单号到路线数组的对象。每条路线有字符串字段 `key`、`revision_id` 和 `next_menu`；支持换版的草稿还可带非空字符串 `content_id`，规则见 SWITCH.md。同一菜单的重复键在草稿数组中保留，供审稿定位。发行键使用非空 ASCII 数字串，保留前导零。可达回环允许，空菜单提示暂无可选讲点。`issues` 条目含 `code`、`menu`、`key` 和 `reference`，与问题无关的值为 `null`。
 
 访谈时长是正整数，边界满足 `0 <= start_tick < end_tick <= ticks`，片段时长为 `end_tick - start_tick`。通话拍值由请求提供，限有四拍余量的 SQLite 有符号 64 位整数，可以同拍且不得倒退。每次实际报读开启四拍窗口，以实播首执号锚定。录音片段拍长用于记录实播元数据。输入 `digits` 为 ASCII 数字串，可送空串推进时间。
 

@@ -4,6 +4,7 @@ import sqlite3
 from airing.recap import create_recap_schema
 from airing.receipts import create_receipt_schema
 from calls.menu import create_call_schema
+from calls.switching import create_switch_schema
 from edition.drafts import create_draft_schema
 from edition.releases import create_edition_schema
 from keypad.windows import create_window_schema
@@ -29,6 +30,7 @@ def initialize_database(path) -> None:
         create_draft_schema(db)
         create_edition_schema(db)
         create_call_schema(db)
+        create_switch_schema(db)
         create_receipt_schema(db)
         create_window_schema(db)
         create_recap_schema(db)
