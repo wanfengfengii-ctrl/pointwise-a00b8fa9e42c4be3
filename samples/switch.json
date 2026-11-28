@@ -1,0 +1,29 @@
+{
+  "recordings": [
+    {"revision_id": "boat-evening", "interview_id": "boat-source", "title": "新访渡船", "start_tick": 3, "end_tick": 7},
+    {"revision_id": "hours-guide", "interview_id": "gallery-source", "title": "开放时间", "start_tick": 0, "end_tick": 1}
+  ],
+  "old": {
+    "root": "root",
+    "menus": {
+      "root": [
+        {"key": "1", "revision_id": "a-pier", "next_menu": "pier", "content_id": "pier-story"},
+        {"key": "12", "revision_id": "z-boat", "next_menu": "ferry", "content_id": "boat-story"}
+      ],
+      "pier": [{"key": "2", "revision_id": "m-steps", "next_menu": "root", "content_id": "stone-stairs"}],
+      "ferry": [{"key": "7", "revision_id": "a-hall", "next_menu": "root", "content_id": "tide-label"}]
+    }
+  },
+  "new": {
+    "root": "root",
+    "menus": {
+      "root": [
+        {"key": "1", "revision_id": "a-pier", "next_menu": "quay", "content_id": "pier-story"},
+        {"key": "9", "revision_id": "boat-evening", "next_menu": "landing", "content_id": "boat-story"},
+        {"key": "12", "revision_id": "hours-guide", "next_menu": "root", "content_id": "hours"}
+      ],
+      "quay": [{"key": "2", "revision_id": "a-hall", "next_menu": "root", "content_id": "tide-label"}],
+      "landing": [{"key": "7", "revision_id": "m-steps", "next_menu": "root", "content_id": "stone-stairs"}]
+    }
+  }
+}
